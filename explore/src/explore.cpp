@@ -69,6 +69,7 @@ Explore::Explore()
   this->declare_parameter<float>("orientation_scale", 0.0);
   this->declare_parameter<float>("gain_scale", 1.0);
   this->declare_parameter<float>("min_frontier_size", 0.5);
+  this->declare_parameter<bool>("start_paused", false);
   this->declare_parameter<bool>("return_to_init", false);
 
   this->get_parameter("planner_frequency", planner_frequency_);
@@ -78,6 +79,7 @@ Explore::Explore()
   this->get_parameter("orientation_scale", orientation_scale_);
   this->get_parameter("gain_scale", gain_scale_);
   this->get_parameter("min_frontier_size", min_frontier_size);
+  this->get_parameter("start_paused", start_paused_);
   this->get_parameter("return_to_init", return_to_init_);
   this->get_parameter("robot_base_frame", robot_base_frame_);
 
@@ -132,7 +134,16 @@ Explore::Explore()
   exploring_timer_ = this->create_wall_timer(
       std::chrono::milliseconds((uint16_t)(1000.0 / planner_frequency_)),
       [this]() { makePlan(); });
-  // Start exploration right away
+  if (start_paused_) {
+    exploring_timer_->cancel();
+    auto status_msg = explore_lite_msgs::msg::ExploreStatus();
+    status_msg.status = explore_lite_msgs::msg::ExploreStatus::EXPLORATION_PAUSED;
+    status_pub_->publish(status_msg);
+    RCLCPP_INFO(logger_, "Exploration initialized in paused state.");
+    return;
+  }
+
+  // Start exploration right away when not explicitly paused.
   auto status_msg = explore_lite_msgs::msg::ExploreStatus();
   status_msg.status = explore_lite_msgs::msg::ExploreStatus::EXPLORATION_STARTED;
   status_pub_->publish(status_msg);
